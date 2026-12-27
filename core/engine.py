@@ -526,7 +526,8 @@ class Engine:
                 if data[:1] == _DATA:
                     self._on_data(session, data[1:17].hex(), data[17:])
                 elif data[:1] == _JSON:
-                    self._on_message(session, json.loads(data[1:]))
+                    with self.lock:
+                        self._on_message(session, json.loads(data[1:]))
         except Exception:
             pass        # closed, timed out or sent nonsense: the link is over either way
         self._detach(session)
@@ -750,6 +751,10 @@ class Engine:
     # ------------------------------------------------------------ receiving
     def _on_message(self, session: Session, data: dict):
         cid, kind, mid = session.cid, data["t"], data.get("id", "")
+        if self.sessions.get(cid) is not session and kind not in ("msg", "ack", "read"):
+            # A newer connection took over. A late file message from this one must not claim
+            # the transfer, or the new connection would wait for it forever.
+            return
         if kind == "ping":
             return
         if kind == "typing":

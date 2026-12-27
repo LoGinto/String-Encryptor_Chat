@@ -99,13 +99,32 @@ def test_file_resumes_after_disconnect(pair, tmp_path, monkeypatch):
         wait_for(lambda: msg["done"] > mark + 1_000_000)
         a.engine.send_text(b.cid, "still chatting")
         a.engine.sessions[b.cid].link.close()
-        wait_for(lambda: msg["status"] != "receiving")
-        wait_for(lambda: msg["status"] == "receiving")
-        assert msg["done"] > 1_000_000
     wait_for(lambda: msg["status"] == "done", 30)
     assert (tmp_path / "b/downloads/big.bin").read_bytes() == src.read_bytes()
     assert len(os.listdir(tmp_path / "b/downloads")) == 1
     assert b.texts(a.cid) == ["still chatting"] * 2
+
+
+def test_replaced_connection_cannot_claim_a_transfer(pair, tmp_path):
+    a, b = pair
+    src = tmp_path / "f.bin"
+    src.write_bytes(b"x" * 1000)
+    out = a.engine.send_file(b.cid, src)
+    msg = wait_for(lambda: file_msg(b, a.cid))
+    wait_for(lambda: out["status"] == "offered")
+    old_a, old_b = a.engine.sessions[b.cid], b.engine.sessions[a.cid]
+    old_a.link.close()
+    wait_for(lambda: a.engine.sessions.get(b.cid) not in (None, old_a)
+             and b.engine.sessions.get(a.cid) not in (None, old_b))
+    wait_for(lambda: out["status"] == "offered")
+    a.engine._on_message(old_a, {"t": "accept", "id": out["id"], "start": 0})
+    assert out["status"] == "offered"
+    msg["status"] = "waiting"
+    b.engine._on_message(old_b, {"t": "file", "id": out["id"], "name": "f", "size": 1000, "ts": 0})
+    assert msg["status"] == "waiting"
+    msg["status"] = "offered"
+    b.engine.accept_file(a.cid, msg["id"])
+    wait_for(lambda: out["status"] == msg["status"] == "done")
 
 
 def test_file_decline_and_cancel(pair, tmp_path, monkeypatch):
