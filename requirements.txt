@@ -1,0 +1,3 @@
+cryptography>=42
+prompt_toolkit>=3.0
+PySide6-Essentials>=6.6
