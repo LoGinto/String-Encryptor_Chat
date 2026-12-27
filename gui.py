@@ -310,6 +310,7 @@ def make_app() -> QApplication:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
+    app.setPalette(theme.palette())
     app.setStyleSheet(theme.STYLE)
     app.setWindowIcon(theme.app_icon())
     app.setQuitOnLastWindowClosed(False)

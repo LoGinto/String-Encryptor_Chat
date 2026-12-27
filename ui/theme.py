@@ -1,6 +1,8 @@
 """Colors, icons and the style sheet, in one place."""
+from pathlib import Path
+
 from PySide6.QtCore import QByteArray, QRectF, Qt
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 BG = "#14181b"            # chat background
@@ -16,6 +18,8 @@ ON_ACCENT = "#07211b"
 DANGER = "#f0806c"
 WARN = "#e9b65a"
 AVATARS = ["#d9795d", "#c99a3b", "#6fa85a", "#3f9f8f", "#4b8fc4", "#8577c9", "#c1699b"]
+
+_CHECK = (Path(__file__).parent / "check.svg").as_posix()
 
 _ICONS = {      # 24x24, drawn with strokes
     "chat": '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
@@ -54,6 +58,19 @@ def icon(name: str, color: str = MUTED, checked: str = "") -> QIcon:
     if checked:
         result.addPixmap(icon_pixmap(name, checked), QIcon.Normal, QIcon.On)
     return result
+
+
+def palette() -> QPalette:
+    """For the few things the style sheet does not cover, such as system dialogs."""
+    p = QPalette()
+    for role, color in ((QPalette.Window, PANEL), (QPalette.Base, RAISED),
+                        (QPalette.AlternateBase, PANEL), (QPalette.Button, RAISED),
+                        (QPalette.Text, TEXT), (QPalette.WindowText, TEXT),
+                        (QPalette.ButtonText, TEXT), (QPalette.PlaceholderText, MUTED),
+                        (QPalette.Highlight, ACCENT), (QPalette.HighlightedText, ON_ACCENT),
+                        (QPalette.Link, ACCENT)):
+        p.setColor(role, QColor(color))
+    return p
 
 
 def app_icon() -> QIcon:
@@ -103,7 +120,7 @@ QPushButton:disabled {{ color: {MUTED}; background: {PANEL}; }}
 #send {{ background: {ACCENT}; border-radius: 20px; padding: 0; }}
 #send:hover {{ background: #4bd3b3; }}
 #tab {{ background: transparent; color: {MUTED}; border-radius: 8px; }}
-#tab:checked {{ background: {RAISED}; color: {TEXT}; font-weight: 600; }}
+#tab:checked {{ background: {RAISED}; color: {TEXT}; }}
 
 QLineEdit, QPlainTextEdit, QComboBox {{
   background: {RAISED}; border: 1px solid transparent; border-radius: 8px; padding: 9px 11px;
@@ -115,7 +132,7 @@ QComboBox QAbstractItemView {{ background: {RAISED}; border: 1px solid {LINE};
 QCheckBox {{ spacing: 10px; }}
 QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 5px; border: 1px solid {MUTED};
   background: {RAISED}; }}
-QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; }}
+QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; image: url("{_CHECK}"); }}
 QMenu {{ background: {RAISED}; border: 1px solid {LINE}; padding: 6px; }}
 QMenu::item {{ padding: 8px 22px; border-radius: 6px; }}
 QMenu::item:selected {{ background: {HOVER}; }}

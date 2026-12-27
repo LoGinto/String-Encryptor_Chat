@@ -4,7 +4,7 @@ import re
 import time
 from pathlib import Path
 
-from PySide6.QtCore import (QAbstractListModel, QModelIndex, QRect, QRectF, QSize, Qt, QTimer,
+from PySide6.QtCore import (QAbstractListModel, QRect, QRectF, QSize, Qt, QTimer,
                             QUrl, Signal)
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QImageReader, QKeySequence, QPainter,
                            QPixmap)
@@ -40,7 +40,7 @@ class ChatModel(QAbstractListModel):
         super().__init__()
         self.rows = []
 
-    def rowCount(self, _=QModelIndex()):
+    def rowCount(self, _=None):
         return len(self.rows)
 
     def data(self, index, role):
@@ -195,10 +195,10 @@ class Bubble(QWidget):
         self.stamp.setAlignment(Qt.AlignRight)
         box.addWidget(self.stamp)
         if msg["out"]:
-            row.addStretch()
+            row.addStretch(1)
         row.addWidget(self.frame)
         if not msg["out"]:
-            row.addStretch()
+            row.addStretch(1)
         self.refresh()
 
     def _build_file(self, box):
@@ -224,6 +224,7 @@ class Bubble(QWidget):
         self.bar = QProgressBar(textVisible=False, maximum=1000)
         box.addWidget(self.bar)
         row = QHBoxLayout()
+        row.setSpacing(8)
         cid, mid, engine = self.chat.cid, self.msg["id"], self.chat.engine
         self.accept = button("Accept", lambda: engine.accept_file(cid, mid))
         self.cancel = button("Cancel", lambda: engine.cancel_file(cid, mid))
@@ -298,8 +299,10 @@ class Composer(QPlainTextEdit):
         self.grow()
 
     def grow(self):
-        lines = min(max(self.document().size().height(), 1), 7)
-        self.setFixedHeight(int(lines * self.fontMetrics().lineSpacing()) + 30)
+        lines = max(self.document().size().height(), 1)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded if lines > 7 else Qt.ScrollBarAlwaysOff)
+        lines = min(lines, 7)
+        self.setFixedHeight(int(lines * self.fontMetrics().lineSpacing()) + 28)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -415,7 +418,7 @@ class ChatPage(QWidget):
 
     def rebuild(self):
         """Draws the newest `shown` messages."""
-        self.bubbles, self.last_day, self.stick = {}, "", True
+        self.bubbles, self.last_day, self.stick, self.note = {}, "", True, None
         body = QWidget(objectName="messages")
         self.column = QVBoxLayout(body)
         self.column.setContentsMargins(22, 16, 22, 16)
@@ -425,9 +428,8 @@ class ChatPage(QWidget):
         if len(msgs) > self.shown:
             self.column.addWidget(button("Show earlier messages", self._earlier), 0, Qt.AlignCenter)
         elif not msgs:
-            note = label("Messages here are encrypted on your PC and only opened on your friend's.",
-                         "day")
-            self.column.addWidget(note, 0, Qt.AlignCenter)
+            self.note = label("Messages are encrypted here and opened only on your friend's PC", "day")
+            self.column.addWidget(self.note, 0, Qt.AlignCenter)
         for msg in msgs[-self.shown:]:
             self._append(msg)
         self.scroll.setWidget(body)
@@ -442,6 +444,9 @@ class ChatPage(QWidget):
         QTimer.singleShot(0, lambda: bar.setValue(bar.maximum() - from_end))
 
     def _append(self, msg):
+        if self.note:
+            self.note.deleteLater()
+            self.note = None
         day = day_text(msg["ts"])
         if day != self.last_day:
             self.last_day = day
@@ -474,7 +479,7 @@ class ChatPage(QWidget):
         self.avatar.show_person(name, self.cid, online)
         if not self.typing_timer.isActive():
             self.state.setText("Online" if online else
-                               "Offline. Messages will be delivered when they are back")
+                               "Offline, messages will wait")
         ok = contact["verified"]
         self.shield.setIcon(theme.icon("shield-ok" if ok else "shield",
                                        theme.ACCENT if ok else theme.MUTED))
