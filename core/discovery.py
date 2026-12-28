@@ -1,9 +1,3 @@
-"""Finding your contacts on the local network.
-
-A small broadcast says "someone is at this address". Only people who already have your
-public key can tell that it is you; to everyone else it is random data. Nothing is trusted
-because of a beacon: the real check is always the handshake.
-"""
 import hmac
 import secrets
 import socket
@@ -22,7 +16,6 @@ def make_beacon(public: bytes, port: int) -> bytes:
 
 
 def match_beacon(data: bytes, publics) -> tuple | None:
-    """Returns (public, port) when the beacon belongs to one of `publics`."""
     if len(data) != len(MAGIC) + 34 or not data.startswith(MAGIC):
         return None
     head, tag = data[5:23], data[23:]
@@ -33,9 +26,7 @@ def match_beacon(data: bytes, publics) -> tuple | None:
 
 
 def local_addresses() -> list:
-    """This PC's addresses, best first. UDP connect() only picks a route: nothing is sent."""
     found = []
-    # The usual network, then Tailscale if it is running.
     for target in ("192.0.2.1", "100.100.100.100", "10.255.255.255", "192.168.255.255"):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             try:
@@ -66,7 +57,7 @@ class Discovery:
             s.bind(("", PORT))
             s.settimeout(1)
         except OSError:
-            return          # chatting still works, only automatic finding does not
+            return
         self._sock = s
         threading.Thread(target=self._listen, daemon=True).start()
         threading.Thread(target=self._announce, daemon=True).start()
@@ -76,7 +67,7 @@ class Discovery:
             try:
                 self._sock.sendto(make_beacon(self._public, self._port), ("255.255.255.255", PORT))
             except OSError:
-                pass        # offline right now
+                pass
             self._stop.wait(INTERVAL)
 
     def _listen(self):

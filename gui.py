@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""String Encryptor Chat, desktop version. Start with: python gui.py"""
 import argparse
 import sys
 from pathlib import Path
@@ -19,9 +18,10 @@ from ui.dialogs import ConnectDialog, SafetyDialog, SetupDialog, UnlockDialog, a
 from ui.pages import SealedPage, SettingsPage
 from ui.widgets import Avatar, Toast, button, icon_button, label
 
+DESCRIPTION = """String Encryptor Chat, desktop version. Start with: python gui.py"""
+
 
 class Bridge(QObject):
-    """Carries engine events from its threads into the Qt thread."""
     event = Signal(str, object)
 
 
@@ -81,7 +81,6 @@ class MainWindow(QMainWindow):
         self.refresh_me()
         self.refresh_chats()
 
-    # ---- layout ----
     def _rail(self):
         rail = QWidget(objectName="rail")
         rail.setAttribute(Qt.WA_StyledBackground)
@@ -148,7 +147,6 @@ class MainWindow(QMainWindow):
         box.addStretch()
         return page
 
-    # ---- navigation ----
     def show_page(self, i):
         self.nav.button(i).setChecked(True)
         if i == 1:
@@ -209,7 +207,6 @@ class MainWindow(QMainWindow):
         if event.type() == event.Type.ActivationChange and hasattr(self, "tray"):
             self.read_current()
 
-    # ---- actions ----
     def new_chat(self):
         if self.connect_dialog:
             return
@@ -240,7 +237,6 @@ class MainWindow(QMainWindow):
             self.close_chat()
             self.engine.remove_contact(cid)
 
-    # ---- engine events ----
     def on_event(self, kind, data):
         cid = data.get("cid")
         if kind == "contacts":
@@ -278,7 +274,6 @@ class MainWindow(QMainWindow):
             self.toast.say(data["text"])
 
     def notify(self, cid):
-        """Says who wrote, never what they wrote."""
         if not self.isActiveWindow():
             QApplication.alert(self)
             if self.tray:
@@ -318,7 +313,7 @@ def make_app() -> QApplication:
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--profile", type=Path, default=default_dir(), help="profile folder")
     args = parser.parse_args()
     app = make_app()

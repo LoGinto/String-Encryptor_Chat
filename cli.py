@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""String Encryptor Chat, terminal version.
-
-    python cli.py              chat
-    python cli.py key          show your public key
-    python cli.py encrypt      seal a text for a contact, a public key or a password
-    python cli.py decrypt      open a sealed text
-"""
 import argparse
 import getpass
 import os
@@ -18,6 +11,14 @@ from core.crypto import b64d, b64e, decode_key, encode_key, generate_password
 from core.engine import Engine
 from core.sealed import END, needs_password, open_sealed, seal_for, seal_password
 from core.store import Profile, ProfileBusy, WrongPassword, default_dir
+
+DESCRIPTION = """String Encryptor Chat, terminal version.
+
+    python cli.py              chat
+    python cli.py key          show your public key
+    python cli.py encrypt      seal a text for a contact, a public key or a password
+    python cli.py decrypt      open a sealed text
+"""
 
 HELP = """
   Connect
@@ -55,8 +56,6 @@ def size_text(n: float) -> str:
 
 
 class Terminal:
-    """Line input that is not disturbed by messages arriving meanwhile."""
-
     def __init__(self):
         self.session = None
         self.color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
@@ -94,7 +93,6 @@ class ChatApp:
         self.reported = {}
         self.engine = Engine(profile, self.on_event)
 
-    # ---- output ----
     def info(self, text):
         self.term.show(self.term.paint("36", text))
 
@@ -147,7 +145,6 @@ class ChatApp:
         elif kind == "error":
             self.error(data["text"])
 
-    # ---- commands ----
     def find(self, text):
         contacts = self.engine.contacts()
         if text.isdigit() and 1 <= int(text) <= len(contacts):
@@ -293,7 +290,6 @@ class ChatApp:
         self.engine.profile.set_password(new_password())
         self.info("Profile password changed.")
 
-    # ---- main loop ----
     def run(self):
         self.engine.start()
         self.info(f"{APP_NAME} {VERSION}. Hello {self.engine.name}, listening on port "
@@ -406,7 +402,7 @@ def run_decrypt(profile: Profile, args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
+    parser = argparse.ArgumentParser(description=DESCRIPTION,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--profile", type=Path, default=default_dir(), help="profile folder")
     sub = parser.add_subparsers(dest="command", metavar="")
@@ -419,7 +415,7 @@ def main():
         p.add_argument("-o", "--output", help="write to a file")
     args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="replace")        # old Windows code pages lack emoji
+        stream.reconfigure(errors="replace")
 
     try:
         profile = open_profile(args.profile)

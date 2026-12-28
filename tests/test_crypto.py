@@ -10,7 +10,6 @@ from core.protocol import HandshakeError, client_handshake, recv_frame, send_fra
 
 
 def shake(server, claimed, authorize, secret=None, client=None):
-    """Runs both halves over a local socket pair. Returns (client result, server result)."""
     a, b = socket.socketpair()
     out = {}
 
@@ -61,16 +60,15 @@ def test_impostor_host_is_rejected():
 
 
 def test_relaying_attacker_cannot_join():
-    """An attacker who re-encrypts between both sides fails: signatures cover the ephemerals."""
     real, attacker = Identity(), Identity()
-    attacker.public = real.public        # claims to be the real host, without its keys
+    attacker.public = real.public
     c, s = shake(attacker, real.public, lambda *a: True)
     assert isinstance(c, HandshakeError)
 
 
 def test_invite_proof():
     s, secret = Identity(), b"x" * 16
-    allow = lambda pid, name, check: check(secret)       # noqa: E731
+    allow = lambda pid, name, check: check(secret)
     assert not isinstance(shake(s, s.public, allow, secret)[0], Exception)
     assert isinstance(shake(s, s.public, allow, b"y" * 16)[0], HandshakeError)
     assert isinstance(shake(s, s.public, allow, None)[0], HandshakeError)

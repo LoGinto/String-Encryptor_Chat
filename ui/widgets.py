@@ -1,4 +1,3 @@
-"""Small building blocks used all over the interface."""
 import hashlib
 import time
 
@@ -11,7 +10,7 @@ from . import theme
 
 def label(text="", name="", wrap=False, select=False) -> QLabel:
     w = QLabel(text)
-    w.setTextFormat(Qt.PlainText)       # names come from other people, never treat as HTML
+    w.setTextFormat(Qt.PlainText)
     w.setObjectName(name)
     w.setWordWrap(wrap)
     if select:
@@ -121,8 +120,6 @@ class Avatar(QWidget):
 
 
 class Toast(QLabel):
-    """A short message at the bottom of the window that goes away by itself."""
-
     def __init__(self, parent):
         super().__init__(parent)
         self.setObjectName("toast")

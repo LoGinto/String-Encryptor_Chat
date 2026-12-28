@@ -1,4 +1,3 @@
-"""Encrypted storage: the profile (keys, contacts, settings) and message history."""
 import base64
 import json
 import os
@@ -35,13 +34,11 @@ def default_dir() -> Path:
 
 
 def clean_name(name: str, fallback: str = "Friend") -> str:
-    """Names come from other people: keep them short, on one line, and printable."""
     name = " ".join("".join(c if c.isprintable() else " " for c in str(name)).split())
     return name[:40].strip() or fallback
 
 
 def clean_text(text: str) -> str:
-    """Drop control characters, which could otherwise drive a terminal."""
     return "".join(c for c in text if c in "\n\t" or c.isprintable() or c in "\u200d\u200c")
 
 
@@ -49,7 +46,6 @@ _RESERVED = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.I)
 
 
 def clean_filename(name: str) -> str:
-    """A bare file name that is safe on both Windows and Linux."""
     name = str(name).replace("\\", "/").split("/")[-1]
     name = "".join("_" if c in '<>:"|?*' or not c.isprintable() else c for c in name)
     name = name.strip(" .") or "file"
@@ -76,18 +72,11 @@ def write_atomic(path: Path, data: bytes):
 
 
 class Profile:
-    """Your identity, contacts and settings, encrypted with a master key.
-
-    With a profile password the master key itself is locked by scrypt. Without
-    one it is only protected by the file permissions of your user account.
-    """
-
     def __init__(self, folder: Path, master: bytes, lock_file):
         self.folder, self.master, self._lock_file = folder, master, lock_file
         self.data = {}
         self.identity: Identity | None = None
 
-    # ---- opening ----
     @staticmethod
     def exists(folder: Path) -> bool:
         return (folder / "profile.json").exists()
@@ -113,7 +102,7 @@ class Profile:
             "contacts": {}, "invites": [],
         }
         self.save()
-        self.set_password(password)     # writes profile.json last: it marks completion
+        self.set_password(password)
         return self
 
     @classmethod
@@ -137,7 +126,6 @@ class Profile:
 
     @staticmethod
     def _lock(folder: Path):
-        """Two copies of the app on one profile would overwrite each other's data."""
         f = open(folder / "lock", "a+")
         try:
             if sys.platform == "win32":
@@ -155,7 +143,6 @@ class Profile:
     def close(self):
         self._lock_file.close()
 
-    # ---- saving ----
     def set_password(self, password: str):
         info = {"version": 2, "key": base64.b64encode(self.master).decode()}
         if password:
@@ -179,8 +166,6 @@ class Profile:
 
 
 class History:
-    """Messages per contact. Always kept in memory, and on disk only when enabled."""
-
     def __init__(self, profile: Profile, on_disk: bool):
         self._key = hmac256(profile.master, b"history")
         self._path = profile.folder / "history.db"
@@ -210,7 +195,6 @@ class History:
             "ON CONFLICT(chat, id) DO UPDATE SET body = excluded.body", (tag, msg["id"], body))
 
     def chat(self, cid: str) -> dict:
-        """Ordered {message id: message}. Treat it as read-only; use put() to change."""
         with self._lock:
             if cid not in self._chats:
                 chat = {}
@@ -221,7 +205,7 @@ class History:
                         try:
                             chat[mid] = json.loads(unseal(self._key, body, tag + mid.encode()))
                         except (InvalidTag, ValueError):
-                            continue     # one damaged row must not hide the rest
+                            continue
                 self._chats[cid] = chat
             return self._chats[cid]
 
@@ -243,7 +227,6 @@ class History:
                 self._db.commit()
 
     def enable(self, on: bool):
-        """Turning it on saves what is in memory; turning it off erases the file."""
         with self._lock:
             if on and not self._db:
                 self._open()

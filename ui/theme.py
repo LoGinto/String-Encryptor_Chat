@@ -1,19 +1,18 @@
-"""Colors, icons and the style sheet, in one place."""
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
-BG = "#14181b"            # chat background
-PANEL = "#1b2125"         # sidebar, header, cards
-RAISED = "#262e33"        # inputs, incoming bubbles
+BG = "#14181b"
+PANEL = "#1b2125"
+RAISED = "#262e33"
 HOVER = "#2f393f"
 LINE = "#2a3338"
 TEXT = "#e8eeee"
 MUTED = "#93a3a6"
 ACCENT = "#35c2a1"
-ACCENT_DARK = "#1c6354"   # own bubbles, selected chat
+ACCENT_DARK = "#1c6354"
 ON_ACCENT = "#07211b"
 DANGER = "#f0806c"
 WARN = "#e9b65a"
@@ -21,7 +20,7 @@ AVATARS = ["#d9795d", "#c99a3b", "#6fa85a", "#3f9f8f", "#4b8fc4", "#8577c9", "#c
 
 _CHECK = (Path(__file__).parent / "check.svg").as_posix()
 
-_ICONS = {      # 24x24, drawn with strokes
+_ICONS = {
     "chat": '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
     "seal": '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     "settings": '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/>'
@@ -61,7 +60,6 @@ def icon(name: str, color: str = MUTED, checked: str = "") -> QIcon:
 
 
 def palette() -> QPalette:
-    """For the few things the style sheet does not cover, such as system dialogs."""
     p = QPalette()
     for role, color in ((QPalette.Window, PANEL), (QPalette.Base, RAISED),
                         (QPalette.AlternateBase, PANEL), (QPalette.Button, RAISED),

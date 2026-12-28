@@ -1,4 +1,3 @@
-"""Two real windows talk to each other without a screen."""
 import os
 import time
 
@@ -7,10 +6,10 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
-import gui                                          # noqa: E402
-from core import engine as engine_module            # noqa: E402
-from core.store import Profile                      # noqa: E402
-from ui.dialogs import ConnectDialog                # noqa: E402
+import gui
+from core import engine as engine_module
+from core.store import Profile
+from ui.dialogs import ConnectDialog
 
 
 def test_two_windows(tmp_path, monkeypatch):

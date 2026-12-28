@@ -1,4 +1,3 @@
-"""The chat list and the conversation."""
 import html
 import re
 import time
@@ -34,7 +33,6 @@ def preview(msg) -> str:
     return ("You: " if msg["out"] else "") + " ".join(body[:200].split())
 
 
-# ---------------------------------------------------------------- chat list
 class ChatModel(QAbstractListModel):
     def __init__(self):
         super().__init__()
@@ -119,10 +117,7 @@ class ChatDelegate(QStyledItemDelegate):
         p.restore()
 
 
-# ---------------------------------------------------------------- bubbles
 class BubbleText(QTextBrowser):
-    """Selectable text that takes exactly the space it needs and wraps long words."""
-
     def __init__(self, text: str):
         super().__init__()
         self.setObjectName("bubbleText")
@@ -136,7 +131,7 @@ class BubbleText(QTextBrowser):
         self.document().setDocumentMargin(0)
         size = 32 if _EMOJI_ONLY.fullmatch(text) and text.strip() else 14
         parts, end = [], 0
-        for m in _URL.finditer(text):       # only http(s) becomes a link, shown exactly as it is
+        for m in _URL.finditer(text):
             url = html.escape(m.group())
             parts += [html.escape(text[end:m.start()]),
                       f'<a href="{url}" style="color:#9fe8d6">{url}</a>']
@@ -286,14 +281,13 @@ class Bubble(QWidget):
             self.text.fit(width)
 
 
-# ---------------------------------------------------------------- composer
 class Composer(QPlainTextEdit):
     submitted = Signal()
     files = Signal(list)
 
     def __init__(self):
         super().__init__(placeholderText="Write a message")
-        self.setAcceptDrops(False)          # the whole page accepts drops
+        self.setAcceptDrops(False)
         self.setAccessibleName("Message")
         self.textChanged.connect(self.grow)
         self.grow()
@@ -327,9 +321,8 @@ class Composer(QPlainTextEdit):
             super().insertFromMimeData(mime)
 
 
-# ---------------------------------------------------------------- conversation
 class ChatPage(QWidget):
-    menu_action = Signal(str)       # "rename", "clear" or "remove"
+    menu_action = Signal(str)
     verify = Signal()
     problem = Signal(str)
 
@@ -404,11 +397,10 @@ class ChatPage(QWidget):
                       0, Qt.AlignBottom)
         return foot
 
-    # ---- opening and drawing ----
     def open(self, cid):
         if self.cid:
             self.drafts[self.cid] = self.edit.toPlainText()
-        self.cid = None                 # restoring a draft is not typing
+        self.cid = None
         self.edit.setPlainText(self.drafts.get(cid, ""))
         self.edit.moveCursor(self.edit.textCursor().MoveOperation.End)
         self.cid, self.shown = cid, PAGE
@@ -417,7 +409,6 @@ class ChatPage(QWidget):
         self.edit.setFocus()
 
     def rebuild(self):
-        """Draws the newest `shown` messages."""
         self.bubbles, self.last_day, self.stick, self.note = {}, "", True, None
         body = QWidget(objectName="messages")
         self.column = QVBoxLayout(body)
@@ -493,7 +484,6 @@ class ChatPage(QWidget):
             self.typing_timer.stop()
             self.refresh_header()
 
-    # ---- scrolling ----
     def _scrolled(self, value):
         self.stick = value >= self.scroll.verticalScrollBar().maximum() - 30
         self.jump.setVisible(not self.stick)
@@ -510,7 +500,6 @@ class ChatPage(QWidget):
         self.jump.move(self.width() - 62, self.height() - 130)
         self.hint.setGeometry(self.rect().adjusted(20, 20, -20, -20))
 
-    # ---- actions ----
     def _typed(self):
         if self.cid and self.edit.toPlainText().strip():
             self.engine.typing(self.cid)

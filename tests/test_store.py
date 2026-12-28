@@ -33,7 +33,7 @@ def test_history_is_encrypted_and_erasable(tmp_path):
     assert [m["text"] for m in h.chat("bob").values()] == ["topsecret2", "b"]
     h.enable(False)
     assert not (tmp_path / "history.db").exists()
-    assert len(h.chat("bob")) == 2          # still visible until the app closes
+    assert len(h.chat("bob")) == 2
     h.enable(True)
     h.close()
     h = History(p, True)

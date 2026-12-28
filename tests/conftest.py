@@ -6,9 +6,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core import engine as engine_module            # noqa: E402
-from core.engine import Engine                      # noqa: E402
-from core.store import Profile                      # noqa: E402
+from core import engine as engine_module
+from core.engine import Engine
+from core.store import Profile
 
 
 def wait_for(check, timeout=15):
@@ -22,8 +22,6 @@ def wait_for(check, timeout=15):
 
 
 class Person:
-    """An engine with its own profile folder that can be restarted."""
-
     def __init__(self, folder, name, history=True):
         self.folder, self.events = folder, []
         self.profile = Profile.create(folder / "profile", name, history=history)
@@ -35,7 +33,6 @@ class Person:
     def run(self):
         self.engine = Engine(self.profile, lambda k, d: self.events.append((k, d)),
                              discover=False)
-        # Keep the same port over restarts, like a real installation.
         self.engine.start()
         self.profile.settings["port"] = self.engine.port
 
@@ -51,7 +48,7 @@ class Person:
 def pair(tmp_path, monkeypatch):
     monkeypatch.setattr(engine_module, "local_addresses", lambda: ["127.0.0.1"])
     a, b = Person(tmp_path / "a", "Alice"), Person(tmp_path / "b", "Bob")
-    a.cid = b.engine.accept_invite(a.engine.create_invite())      # b's name for a
+    a.cid = b.engine.accept_invite(a.engine.create_invite())
     b.cid = wait_for(lambda: next(iter(a.engine.contacts()), None))["id"]
     wait_for(lambda: a.engine.online(b.cid) and b.engine.online(a.cid))
     yield a, b

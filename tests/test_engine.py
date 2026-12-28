@@ -33,7 +33,7 @@ def test_invite_works_once(pair, tmp_path):
     code = a.engine.create_invite()
     c, d = Person(tmp_path / "c", "bob"), Person(tmp_path / "d", "Dave")
     c.engine.accept_invite(code)
-    wait_for(lambda: any(k == "paired" and e["clash"] for k, e in a.events))    # second "bob"
+    wait_for(lambda: any(k == "paired" and e["clash"] for k, e in a.events))
     with pytest.raises(ValueError, match="already used"):
         d.engine.accept_invite(code)
     with pytest.raises(ValueError, match="own invite"):

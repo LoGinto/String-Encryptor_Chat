@@ -1,7 +1,3 @@
-"""Encrypted text you can send through anything: e-mail, Discord, a USB stick.
-
-Two ways to lock it: for one person (their public key) or with a password.
-"""
 import secrets
 import textwrap
 from dataclasses import dataclass
@@ -21,7 +17,7 @@ _FOR_KEY, _FOR_PASSWORD = b"K", b"P"
 @dataclass
 class Opened:
     text: str
-    sender: bytes | None       # public identity of whoever signed it, None for passwords
+    sender: bytes | None
 
 
 def _armor(raw: bytes) -> str:

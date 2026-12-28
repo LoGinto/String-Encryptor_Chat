@@ -1,15 +1,3 @@
-"""The messenger itself: contacts, connections, delivery and files.
-
-Both versions of the app use this class. It reports what happens through one callback,
-`on_event(kind, data)`, which is called from background threads:
-
-    contacts        the contact list or someone's status changed
-    message         new message            {cid, msg}
-    update          a message changed      {cid, msg}
-    typing          someone is typing      {cid, on}
-    paired          someone used an invite {cid, name, clash}
-    error           something went wrong   {text}
-"""
 import hashlib
 import json
 import os
@@ -53,7 +41,7 @@ class _Download:
         self.msg, self.part = msg, part
         self.sha = hashlib.sha256()
         self.pos = 0
-        if part.exists():               # continue where the last connection stopped
+        if part.exists():
             with open(part, "rb") as f:
                 while block := f.read(1 << 20):
                     self.sha.update(block)
@@ -65,9 +53,6 @@ class _Download:
 
 
 class Session:
-    """One live connection. A single writer thread sends everything, so a big file never
-    blocks the interface and chat messages slip in between its pieces."""
-
     def __init__(self, engine: "Engine", cid: str, link: SecureLink):
         self.engine, self.cid, self.link = engine, cid, link
         self.queue = deque()
@@ -126,7 +111,7 @@ class Session:
         msg = up.msg
         try:
             block = up.file.read(CHUNK)
-        except (OSError, ValueError):       # unreadable, or cancelled a moment ago
+        except (OSError, ValueError):
             if msg["status"] == "sending" and not self.link.closed:
                 self.drop_upload(msg["id"])
                 self.post(t="cancel", id=msg["id"])
@@ -163,7 +148,6 @@ class Engine:
         for cid in profile.contacts:
             self._recover(cid)
 
-    # ------------------------------------------------------------ start / stop
     def start(self):
         self._running = True
         self._server = self._listen()
@@ -215,7 +199,6 @@ class Engine:
                 event.set()
         for s in sessions:
             s.close()
-        # Give the reader threads a moment to finish their last write to the history.
         deadline = time.time() + 2
         while self.sessions and time.time() < deadline:
             time.sleep(0.02)
@@ -225,9 +208,7 @@ class Engine:
     def _emit(self, kind: str, **data):
         self.on_event(kind, data)
 
-    # ------------------------------------------------------------ contacts
     def contacts(self) -> list:
-        """Newest conversation first."""
         with self.lock:
             result = []
             for cid, c in self.profile.contacts.items():
@@ -290,7 +271,6 @@ class Engine:
         self._emit("contacts")
 
     def _add_contact(self, public: bytes, name: str, host: str, port: int) -> str:
-        """Call with the lock held."""
         cid = b64e(public)
         contacts = self.profile.contacts
         if cid not in contacts:
@@ -312,12 +292,10 @@ class Engine:
             return True
 
     def _clash(self, cid: str) -> bool:
-        """A new key under a familiar name is how an impostor would look."""
         name = self.profile.contacts[cid]["name"].casefold()
         return any(other != cid and name in (c["name"].casefold(), c.get("alias", "").casefold())
                    for other, c in self.profile.contacts.items())
 
-    # ------------------------------------------------------------ settings
     @property
     def name(self) -> str:
         return self.profile.data["name"]
@@ -337,7 +315,6 @@ class Engine:
             if key == "history":
                 self.history.enable(value)
 
-    # ------------------------------------------------------------ invites
     def create_invite(self) -> str:
         secret = secrets.token_bytes(16)
         hosts = local_addresses()
@@ -353,7 +330,6 @@ class Engine:
         return Invite(secret, self.me.public, self.port, hosts).encode()
 
     def accept_invite(self, code: str) -> str:
-        """Connects to the person who made the code. Blocks for a few seconds."""
         invite = Invite.decode(code)
         if invite.public == self.me.public:
             raise ValueError("This is your own invite. Send it to your friend")
@@ -386,14 +362,13 @@ class Engine:
             known = cid in self.profile.contacts
             for item in self.profile.data["invites"]:
                 if item["expires"] > now and check_invite(b64d(item["secret"])):
-                    self.profile.data["invites"].remove(item)     # one invite, one friend
+                    self.profile.data["invites"].remove(item)
                     if not known:
                         self._add_contact(peer_id, peer_name, "", 0)
                     self.profile.save()
                     return True
             return known
 
-    # ------------------------------------------------------------ connections
     def _dial(self, host: str, port: int, server_id: bytes, secret=None) -> SecureLink:
         sock = socket.create_connection((host, port), timeout=4)
         try:
@@ -433,7 +408,6 @@ class Engine:
             self._emit("paired", cid=cid, name=self.name_of(cid), clash=self._clash(cid))
 
     def _attach(self, cid: str, link: SecureLink):
-        """Make this the contact's connection, unless a better one already exists."""
         with self.lock:
             contact = self.profile.contacts.get(cid)
             if not contact or not self._running:
@@ -441,7 +415,6 @@ class Engine:
                 return
             old = self.sessions.get(cid)
             if old and not old.link.closed and old.link.initiator != link.initiator:
-                # Both sides dialed at once. Both keep the one opened by the lower key.
                 if link.initiator != (self.me.public < link.peer_id):
                     link.close()
                     return
@@ -461,7 +434,6 @@ class Engine:
         self._emit("contacts")
 
     def _sync(self, session: Session):
-        """Deliver everything that was waiting for this person to come online."""
         unread_receipts = []
         for msg in self.history.chat(session.cid).values():
             if msg["out"] and msg["status"] in ("queued", "sending", "offered"):
@@ -510,7 +482,6 @@ class Engine:
             wait = 1 if cid in self.sessions else delay * random.uniform(0.8, 1.2)
 
     def _found(self, public: bytes, host: str, port: int):
-        """A contact's beacon was heard on the local network."""
         cid = b64e(public)
         if cid in self.sessions:
             return
@@ -529,7 +500,7 @@ class Engine:
                     with self.lock:
                         self._on_message(session, json.loads(data[1:]))
         except Exception:
-            pass        # closed, timed out or sent nonsense: the link is over either way
+            pass
         self._detach(session)
 
     def _detach(self, session: Session):
@@ -564,7 +535,6 @@ class Engine:
         session.downloads.clear()
 
     def _recover(self, cid: str) -> list:
-        """Interrupted transfers go back to waiting, so they continue after reconnecting."""
         changed = []
         for msg in self.history.chat(cid).values():
             if msg["kind"] == "file" and msg["status"] in ("sending", "receiving"):
@@ -574,7 +544,6 @@ class Engine:
             self.history.put(cid, *changed)
         return changed
 
-    # ------------------------------------------------------------ sending
     def send_text(self, cid: str, text: str) -> dict:
         text = text.strip()
         if not text:
@@ -588,7 +557,7 @@ class Engine:
         if not path.is_file():
             raise ValueError(f"{path.name or path} is not a file")
         with open(path, "rb"):
-            pass            # fail now, not after the friend accepts
+            pass
         return self._add_outgoing(cid, {
             "kind": "file", "name": clean_filename(path.name), "path": str(path.resolve()),
             "size": path.stat().st_size, "done": 0})
@@ -608,7 +577,6 @@ class Engine:
         return msg
 
     def typing(self, cid: str):
-        """Call on every keystroke; it is sent at most every 3 seconds."""
         now = time.time()
         session = self.sessions.get(cid)
         if session and now - self._last_typing.get(cid, 0) > 3:
@@ -636,14 +604,13 @@ class Engine:
         if msgs:
             self.history.put(session.cid, *msgs)
 
-    # ------------------------------------------------------------ files
     def accept_file(self, cid: str, mid: str):
         with self.lock:
             msg = self.history.chat(cid).get(mid)
             if not msg or msg["out"] or msg["status"] != "offered":
                 return
             session = self.sessions.get(cid)
-            msg["status"] = "waiting"       # also survives being offline right now
+            msg["status"] = "waiting"
             self.history.put(cid, msg)
             if session:
                 self._begin_download(session, msg)
@@ -665,7 +632,6 @@ class Engine:
         session.post(t="accept", id=msg["id"], start=down.pos)
 
     def cancel_file(self, cid: str, mid: str):
-        """Declines, stops or withdraws a file, whichever applies."""
         with self.lock:
             msg = self.history.chat(cid).get(mid)
             if not msg or msg["kind"] != "file" or msg["status"] not in (
@@ -702,14 +668,14 @@ class Engine:
     def _on_data(self, session: Session, mid: str, block: bytes):
         down = session.downloads.get(mid)
         if not down:
-            return          # cancelled while this piece was on its way
+            return
         try:
             if down.pos + len(block) > down.msg["size"]:
                 raise ValueError("More data than announced")
             down.file.write(block)
         except (OSError, ValueError) as e:
             if session.link.closed or down.file.closed:
-                return      # replaced by a newer connection, or cancelled just now
+                return
             session.post(t="cancel", id=mid)
             self._stop_transfer(session, mid)
             self._file_state(session.cid, down.msg, "failed")
@@ -748,12 +714,9 @@ class Engine:
             n += 1
         return target
 
-    # ------------------------------------------------------------ receiving
     def _on_message(self, session: Session, data: dict):
         cid, kind, mid = session.cid, data["t"], data.get("id", "")
         if self.sessions.get(cid) is not session and kind not in ("msg", "ack", "read"):
-            # A newer connection took over. A late file message from this one must not claim
-            # the transfer, or the new connection would wait for it forever.
             return
         if kind == "ping":
             return
@@ -815,7 +778,7 @@ class Engine:
 
     def _on_new(self, session: Session, kind: str, mid: str, data: dict, known):
         cid = session.cid
-        if known:       # sent again after a reconnect
+        if known:
             if known["out"]:
                 return
             if known["kind"] == "file":

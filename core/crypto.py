@@ -1,8 +1,3 @@
-"""Keys, invites and small crypto helpers.
-
-Only well-known primitives from the `cryptography` package are used:
-X25519, Ed25519, HKDF-SHA256, HMAC-SHA256, AES-256-GCM and scrypt.
-"""
 import base64
 import hashlib
 import hmac
@@ -20,10 +15,10 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
-ID_LEN = 64            # Ed25519 public key + X25519 public key
+ID_LEN = 64
 KEY_PREFIX = "SEK2-"
 INVITE_PREFIX = "SEC2-"
-SCRYPT_N = 2 ** 16     # about 64 MB of memory per guess
+SCRYPT_N = 2 ** 16
 
 
 def b64e(data: bytes) -> str:
@@ -49,7 +44,6 @@ def scrypt_key(password: str, salt: bytes) -> bytes:
 
 
 def seal(key: bytes, data: bytes, aad: bytes = b"") -> bytes:
-    """AES-256-GCM with a random nonce in front."""
     nonce = secrets.token_bytes(12)
     return nonce + AESGCM(key).encrypt(nonce, data, aad)
 
@@ -72,8 +66,6 @@ def raw_private(key) -> bytes:
 
 
 class Identity:
-    """A person's long-term keys. `public` (64 bytes) is who they are."""
-
     def __init__(self, seed: bytes | None = None):
         seed = seed or secrets.token_bytes(64)
         if len(seed) != 64:
@@ -88,7 +80,6 @@ class Identity:
 
 
 def verify(public: bytes, signature: bytes, data: bytes) -> None:
-    """Raises InvalidSignature when the signature is wrong."""
     Ed25519PublicKey.from_public_bytes(public[:32]).verify(signature, data)
 
 
@@ -114,7 +105,6 @@ def decode_key(text: str) -> bytes:
 
 
 def safety_code(a: bytes, b: bytes) -> str:
-    """Same 30 digits on both sides. Different digits mean someone is in between."""
     digest = hashlib.sha512(b"sec-chat safety v2" + b"".join(sorted((a, b)))).digest()
     groups = [int.from_bytes(digest[i * 8:i * 8 + 8], "big") % 100_000 for i in range(6)]
     return " ".join(f"{g:05d}" for g in groups)
@@ -122,7 +112,6 @@ def safety_code(a: bytes, b: bytes) -> str:
 
 @dataclass
 class Invite:
-    """Everything a friend needs to connect and be sure it is really you."""
     secret: bytes
     public: bytes
     port: int
@@ -159,13 +148,11 @@ _ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
 def generate_password(groups: int = 5) -> str:
-    """Easy to read out loud, about 99 bits by default."""
     return "-".join("".join(secrets.choice(_ALPHABET) for _ in range(4))
                     for _ in range(groups))
 
 
 def password_strength(password: str) -> tuple:
-    """Rough (score 0-4, label). A hint for people, not a guarantee."""
     if not password:
         return 0, ""
     pool = sum(size for size, test in (

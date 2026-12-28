@@ -1,4 +1,3 @@
-"""First start, unlocking, connecting with a friend, and safety codes."""
 import threading
 
 from PySide6.QtCore import Qt, Signal
@@ -54,8 +53,6 @@ def ask_text(parent, title, text, value="") -> str | None:
 
 
 class PasswordPair(QWidget):
-    """Password, repeat, and a strength hint."""
-
     def __init__(self):
         super().__init__()
         box = QVBoxLayout(self)
@@ -130,8 +127,7 @@ class UnlockDialog(Dialog):
 
 
 class ConnectDialog(Dialog):
-    """One friend makes a code, the other pastes it. That is all."""
-    finished_connecting = Signal(str, str)      # contact id, error
+    finished_connecting = Signal(str, str)
 
     def __init__(self, parent, engine, clipboard_text=""):
         super().__init__(parent, "New chat", 500)
@@ -230,7 +226,7 @@ class ConnectDialog(Dialog):
             try:
                 self.finished_connecting.emit(*result)
             except RuntimeError:
-                pass        # the dialog was closed meanwhile
+                pass
         threading.Thread(target=work, daemon=True).start()
 
     def on_finished(self, cid, error):
@@ -274,5 +270,3 @@ class SafetyDialog(Dialog):
         self.buttons(button("Close", self.reject),
                      button("Remove verification" if verified else "The codes match", mark,
                             "" if verified else "primary"))
-
-

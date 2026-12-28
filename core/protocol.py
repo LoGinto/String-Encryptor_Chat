@@ -1,17 +1,3 @@
-"""The encrypted connection between two people.
-
-Handshake (C = the side that connects, S = the side that listens):
-
-    C -> S   magic, ephemeral key
-    S -> C   magic, ephemeral key
-    C -> S   encrypted: identity, name, signature, optional invite proof
-    S -> C   encrypted: identity, name, signature
-
-Both signatures cover both ephemeral keys and both identities, so nobody can sit
-in the middle, and an old recording can never be replayed. The ephemeral
-keys are thrown away afterwards: stealing an identity key later does not open
-old conversations.
-"""
 import hashlib
 import hmac
 import json
@@ -28,13 +14,11 @@ MAGIC = b"SECCHAT\x02"
 MAX_FRAME = 1_100_000
 MAX_HANDSHAKE_FRAME = 4096
 HANDSHAKE_TIMEOUT = 10
-IDLE_TIMEOUT = 35          # a ping is sent every 10 seconds
+IDLE_TIMEOUT = 35
 
 
 class HandshakeError(Exception):
-    """Message is safe to show to the user."""
-
-
+    pass
 def recv_exact(sock, n: int) -> bytes:
     buf = bytearray()
     while len(buf) < n:
@@ -61,8 +45,6 @@ def _nonce(counter: int) -> bytes:
 
 
 class SecureLink:
-    """An authenticated connection. Counters make replay and reordering impossible."""
-
     def __init__(self, sock, send_key, recv_key, peer_id, peer_name, peer_port, initiator):
         self.sock = sock
         self._tx, self._rx = AESGCM(send_key), AESGCM(recv_key)
@@ -71,7 +53,7 @@ class SecureLink:
         self.peer_id = peer_id
         self.peer_name = peer_name
         self.peer_port = peer_port
-        self.initiator = initiator      # True when we opened the connection
+        self.initiator = initiator
         self.closed = False
 
     def send(self, data: bytes):
@@ -83,7 +65,6 @@ class SecureLink:
             try:
                 send_frame(self.sock, frame)
             except OSError:
-                # A half-sent frame cannot be repaired, so the link is over.
                 self.close()
                 raise
 
@@ -109,7 +90,6 @@ def _hash(*parts: bytes) -> bytes:
 
 
 def _exchange(sock, client: bool):
-    """Swap ephemeral keys. Returns (shared secret, transcript hash)."""
     eph = X25519PrivateKey.generate()
     mine = MAGIC + raw_public(eph)
     if client:
@@ -138,10 +118,7 @@ def _peer(data: dict) -> tuple:
 
 
 def _guard(sock, step):
-    """Run a handshake step; anything unexpected becomes a readable HandshakeError."""
     old = sock.gettimeout()
-    # One deadline for the whole handshake, so a peer sending one byte at a time
-    # cannot hold a slot forever.
     timer = threading.Timer(HANDSHAKE_TIMEOUT * 2, sock.close)
     timer.daemon = True
     timer.start()
@@ -188,10 +165,6 @@ def client_handshake(sock, me: Identity, name: str, port: int, server_id: bytes,
 
 
 def server_handshake(sock, me: Identity, name: str, port: int, authorize) -> SecureLink:
-    """`authorize(peer_id, peer_name, check_invite) -> bool` decides who gets in.
-
-    `check_invite(secret)` tells whether the peer proved knowledge of that invite.
-    """
     def step():
         shared, th = _exchange(sock, False)
         keys = hkdf(shared, th, b"handshake", 64)

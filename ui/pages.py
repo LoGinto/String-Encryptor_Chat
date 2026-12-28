@@ -1,4 +1,3 @@
-"""Sealed messages and settings."""
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -140,7 +139,6 @@ class SealedPage(Page):
         return page
 
     def refresh(self):
-        """Contacts may have changed since the page was last visible."""
         current = self.target.currentData()
         self.target.blockSignals(True)
         self.target.clear()
